@@ -25,6 +25,16 @@
   --key-height: 48px;
 }
 
+/* A manual choice. A rule here, not a style set by script: the build turns light-dark() into variables that only
+   color-scheme rules in this file switch. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -50,6 +60,7 @@ body {
 }
 
 h1,
+h2,
 p {
   margin: 0;
 }
@@ -133,6 +144,112 @@ h1 {
   min-width: auto; /* Grows with its label when browser text is larger. */
 }
 
+/* As high as the pad and actions it replaces, so that nothing moves. */
+.solved {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(2 * var(--key-height) + 8px + var(--gap) + 44px);
+  text-align: center;
+}
+
+.solved h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.solved .button {
+  margin-top: 8px;
+}
+
+/* New game dialog */
+.dialog {
+  width: min(360px, 100% - 24px);
+  max-width: none; /* The browser's own limits leave more room around it than a small screen has. */
+  max-height: calc(100% - 16px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: var(--bg);
+  opacity: 0.7;
+}
+
+.dialog form {
+  display: grid;
+  gap: 16px;
+}
+
+.dialog h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dialog fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dialog legend {
+  padding: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.option:has(:checked) {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+.option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  appearance: none;
+  cursor: inherit;
+}
+
+.option input:checked {
+  border: 6px solid var(--accent);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dialog-actions .button {
+  flex: 1 1 auto;
+}
+
 /* Buttons */
 .button {
   display: inline-flex;
@@ -171,6 +288,21 @@ h1 {
   padding: 0;
 }
 
+.icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[aria-pressed='false'] > .sun,
+[aria-pressed='true'] > .moon {
+  display: none;
+}
+
 .pad .button {
   min-width: auto;
   min-height: var(--key-height);
@@ -187,10 +319,24 @@ h1 {
   .button:not(.primary):hover {
     background: var(--peer);
   }
+
+  .option:not(:has(:checked)):hover {
+    background: var(--peer);
+  }
+
+  .primary:hover {
+    border-color: var(--text);
+    background: var(--text);
+  }
 }
 
 .button:not(.primary):active {
   background: var(--selected);
+}
+
+.primary:active {
+  border-color: var(--text);
+  background: var(--text);
 }
 
 /* Board: the cell size sets the digit size, so enlarged browser text cannot overflow a cell. */
@@ -292,6 +438,21 @@ h1 {
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* It gets the focus so that it is read out, but it is not a control. */
+.solved h2:focus-visible {
+  outline: none;
+}
+
+/* Around the whole option, not only its small circle. */
+.option:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.option :focus-visible {
+  outline: none;
 }
 
 .cell[aria-selected='true'],

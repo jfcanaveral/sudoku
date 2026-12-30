@@ -35,6 +35,7 @@ const PAIRS: readonly [string, string, number][] = [
   ['accent', 'error-bg', 3],
   ['accent', 'bg', 3],
   ['on-accent', 'accent', 4.5],
+  ['on-accent', 'text', 4.5],
   ['error', 'error-bg', 4.5],
   ['line', 'surface', 3],
   ['line', 'bg', 3],

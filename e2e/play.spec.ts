@@ -45,7 +45,8 @@ test('plays a full game with the mouse and pad, with no request or error (AC5, A
   const { givens, solution, empty } = await open(page);
   page.on('request', (request) => problems.push(request.url()));
   const status = page.getByRole('status');
-  await expect(page.getByText('Easy', { exact: true })).toBeVisible();
+  await expect(page.locator('#meta')).toBeVisible();
+  await expect(page.locator('#meta')).toHaveText('Easy');
   await expect(status).toHaveText('Select a cell to start.');
   await expect(page.locator('[aria-selected]')).toHaveCount(0);
   const height = (await status.boundingBox())?.height;
@@ -76,7 +77,14 @@ test('plays with the keyboard alone, with a visible focus (AC21, AC23)', async (
   const { solution, empty } = await open(page);
   const board = page.getByRole('grid', { name: 'Sudoku board' });
   const [first] = empty;
+  const last = empty[empty.length - 1];
 
+  // The header comes before the board.
+  for (const name of ['New game', 'Dark theme']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name })).toBeFocused();
+    expect(await outlineOf(page.getByRole('button', { name }))).toBe(RING);
+  }
   await page.keyboard.press('Tab');
   await expect(cellAt(page, first)).toBeFocused();
   await expect(cellAt(page, first)).toHaveAttribute('aria-selected', 'true');
@@ -103,16 +111,25 @@ test('plays with the keyboard alone, with a visible focus (AC21, AC23)', async (
   await page.keyboard.press('Control+Home');
   for (let index = 0; index < 81; index += 1) {
     await expect(cellAt(page, index)).toBeFocused();
-    if (empty.includes(index)) await page.keyboard.press(String(solution[index]));
+    if (empty.includes(index) && index !== last) await page.keyboard.press(String(solution[index]));
     if (index % 9 < 8) await page.keyboard.press('ArrowRight');
     else if (index < 80) {
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Home');
     }
   }
-  await expect(page.getByRole('gridcell')).toHaveText(solution.map(String));
   await page.keyboard.press('Tab');
   await expect(key(page, '1')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(cellAt(page, 80)).toBeFocused();
+
+  // The last empty cell solves it, which moves the focus to the solved panel.
+  for (let row = 8; row > Math.floor(last / 9); row -= 1) await page.keyboard.press('ArrowUp');
+  for (let column = 8; column > last % 9; column -= 1) await page.keyboard.press('ArrowLeft');
+  await expect(cellAt(page, last)).toBeFocused();
+  await page.keyboard.press(String(solution[last]));
+  await expect(page.getByRole('gridcell')).toHaveText(solution.map(String));
+  await expect(page.getByRole('heading', { name: 'Solved' })).toBeFocused();
 });
 
 test('keeps the keyboard working in the board after a pad key is clicked (AC7, AC21)', async ({ page }) => {

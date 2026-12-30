@@ -183,7 +183,17 @@ describe('a full board', () => {
 
   it('is solved only when full and without repeats', () => {
     expect(isSolved(newGame())).toBe(false);
-    expect(isSolved(eraseCell(fillBoard()))).toBe(false);
+    const oneEmpty = fillBoard({ 78: 0 });
+    expect(cellsOf(oneEmpty).flatMap(({ digit }, cell) => (digit === 0 ? [cell] : []))).toEqual([78]);
+    expect(isSolved(oneEmpty)).toBe(false);
     expect(isSolved(fillBoard())).toBe(true);
+  });
+
+  it('comes back unchanged from every change once solved (AC11)', () => {
+    for (const cell of [0, 78]) {
+      const solved = selectCell(fillBoard(), cell);
+      expect(enterDigit(solved, 9)).toBe(solved);
+      expect(eraseCell(solved)).toBe(solved);
+    }
   });
 });

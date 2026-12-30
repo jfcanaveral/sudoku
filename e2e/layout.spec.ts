@@ -29,8 +29,6 @@ async function openFull(page: Page): Promise<void> {
     };
     document.querySelector('#meta')!.textContent = 'Medium · ';
     add('#meta', 'span', '10:02:34', 'time');
-    add('.header-controls', 'button', 'New game', 'button outlined');
-    add('.header-controls', 'button', '☾', 'button outlined icon');
     add('.actions', 'button', 'Notes', 'button primary');
     add('.actions', 'button', 'Undo', 'button');
     add('.actions', 'button', 'Pause', 'button');
@@ -70,7 +68,8 @@ async function expectTidy(page: Page, minControl = 44): Promise<void> {
         .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
         .map((el) => `${el.className}: ${el.textContent}`),
       smallestCell: Math.min(...boxes('.cell').flatMap((box) => [box.width, box.height])),
-      smallestControl: Math.min(...boxes('button').flatMap((box) => [box.width, box.height])),
+      // Without those that are not shown: the solved panel and the closed dialog. e2e/new-game.spec.ts measures them.
+      smallestControl: Math.min(...boxes('button').filter((box) => box.width > 0).flatMap((box) => [box.width, box.height])),
       cells: boxes('.cell').length,
     };
   });

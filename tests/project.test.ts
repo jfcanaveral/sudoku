@@ -117,6 +117,7 @@ describe('CLAUDE.md (AC1)', () => {
 describe('source rules', () => {
   it('uses no unsafe page or code APIs in src/ or public/', () => {
     expect(Object.keys(sources)).toContain('../src/main.ts');
+    expect(Object.keys(sources)).toContain('../public/theme-init.js');
     for (const [path, source] of Object.entries(sources)) {
       expect(unsafeApis(source), path).toEqual([]);
     }

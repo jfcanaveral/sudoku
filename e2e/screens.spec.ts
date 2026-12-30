@@ -26,6 +26,18 @@ async function enterRepeat(page: Page): Promise<void> {
   await page.keyboard.press(digits.slice(rowStart, rowStart + 9).find((digit) => digit !== '') ?? '');
 }
 
+/** Enters the solution, except in the last `leave` empty cells. */
+async function fill(page: Page, leave = 0): Promise<void> {
+  const cells = page.getByRole('gridcell');
+  const givens = (await cells.allTextContents()).map(Number);
+  const [solution] = findSolutions(givens, 1).solutions;
+  const empty = [...givens.keys()].filter((cell) => givens[cell] === 0);
+  for (const cell of empty.slice(0, empty.length - leave)) {
+    await cells.nth(cell).click();
+    await page.keyboard.press(String(solution[cell]));
+  }
+}
+
 /** Enters ten correct digits, spread over the board, and selects one of them. */
 async function enterTen(page: Page): Promise<void> {
   const cells = page.getByRole('gridcell');
@@ -65,14 +77,46 @@ for (const colorScheme of THEMES) {
       });
     }
 
-    test('keyboard focus in the board, then on a pad key at 1280', async ({ page }, testInfo) => {
+    for (const [width, height] of [[320, 568], [375, 667], [1280, 800]] as const) {
+      test(`new game dialog and solved panel at ${width}`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        const newGame = page.getByRole('button', { name: 'New game' });
+        await newGame.click();
+        await shoot(page, testInfo, 'dialog');
+        await page.keyboard.press('Escape');
+        await fill(page, 1);
+        await newGame.click();
+        await shoot(page, testInfo, 'dialog-warning');
+        await page.keyboard.press('Escape');
+        await fill(page);
+        await shoot(page, testInfo, 'solved');
+      });
+    }
+
+    test('keyboard focus on the header buttons, in the board, then on a pad key at 1280', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await open(page);
+      await page.keyboard.press('Tab');
+      await shoot(page, testInfo, 'focus-new-game');
+      await page.keyboard.press('Tab');
+      await shoot(page, testInfo, 'focus-theme');
       await page.keyboard.press('Tab');
       await shoot(page, testInfo, 'focus-board');
       await page.keyboard.press('Tab');
       await shoot(page, testInfo, 'focus-pad');
     });
+  });
+}
+
+for (const [system, chosen] of [['light', 'dark'], ['dark', 'light']] as const) {
+  test(`${chosen} chosen while the system is ${system}, at 320`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: system });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    await enterRepeat(page);
+    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await shoot(page, testInfo, `chosen-${chosen}`);
   });
 }
 
@@ -91,6 +135,8 @@ test('text size at 200%', async ({ page }, testInfo) => {
   await enterRepeat(page);
   await page.evaluate(() => void (document.documentElement.style.fontSize = '200%'));
   await shoot(page, testInfo, '320-text-200');
+  await page.getByRole('button', { name: 'New game' }).click();
+  await shoot(page, testInfo, '320-text-200-dialog');
 });
 
 test.describe('phone on its side', () => {
@@ -100,5 +146,7 @@ test.describe('phone on its side', () => {
     await open(page);
     await enterRepeat(page);
     await shoot(page, testInfo, '844');
+    await page.getByRole('button', { name: 'New game' }).click();
+    await shoot(page, testInfo, '844-dialog');
   });
 });

@@ -8,6 +8,12 @@ interface BoardActions {
   readonly enter: (digit: number) => void;
 }
 
+interface Board {
+  readonly draw: (view: BoardView) => void;
+  /** Moves the focus to the selected cell, or without one to the first empty cell. */
+  readonly focus: () => void;
+}
+
 const LAST = 80;
 
 /** Where each key moves to. At an edge it stays on the same cell. */
@@ -52,7 +58,7 @@ function digitOf(key: string): number | undefined {
 }
 
 /** Fills `root` with cells once. Drawing only updates them, because replacing the focused cell would lose the focus. */
-export function createBoard(root: HTMLElement, { select, enter }: BoardActions): { draw: (view: BoardView) => void } {
+export function createBoard(root: HTMLElement, { select, enter }: BoardActions): Board {
   const cells = Array.from({ length: LAST + 1 }, () => element('cell', 'gridcell'));
   root.replaceChildren(
     ...ROWS.map((indexes) => {
@@ -61,6 +67,8 @@ export function createBoard(root: HTMLElement, { select, enter }: BoardActions):
       return row;
     }),
   );
+
+  let locked = false;
 
   const cellAt = (event: Event): number => cells.indexOf(event.target as HTMLElement);
 
@@ -76,6 +84,7 @@ export function createBoard(root: HTMLElement, { select, enter }: BoardActions):
   root.addEventListener('keydown', (event) => {
     const { key, ctrlKey, metaKey, altKey } = event;
     if (metaKey || altKey) return;
+    if (locked && (ctrlKey || !key.startsWith('Arrow'))) return;
     const next = (ctrlKey ? CTRL_MOVES : MOVES).get(key)?.(cellAt(event));
     const digit = ctrlKey ? undefined : digitOf(key);
     if (next !== undefined) cells[next].focus();
@@ -84,7 +93,9 @@ export function createBoard(root: HTMLElement, { select, enter }: BoardActions):
     event.preventDefault();
   });
 
-  const draw = ({ cells: views }: BoardView): void => {
+  const draw = (board: BoardView): void => {
+    const { cells: views } = board;
+    locked = board.locked;
     const selected = views.findIndex((view) => view.selected);
     const firstEmpty = views.findIndex((view) => view.digit === 0);
     const tabStop = selected !== -1 ? selected : Math.max(firstEmpty, 0);
@@ -101,5 +112,7 @@ export function createBoard(root: HTMLElement, { select, enter }: BoardActions):
     });
   };
 
-  return { draw };
+  const focus = (): void => cells.find((cell) => cell.tabIndex === 0)?.focus();
+
+  return { draw, focus };
 }

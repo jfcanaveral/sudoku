@@ -32,6 +32,8 @@ export interface CellView {
 /** All that the screen may draw of the board. */
 export interface BoardView {
   readonly kind: 'board';
+  /** Solved: the player can still look around, but not change anything. */
+  readonly locked: boolean;
   readonly cells: readonly CellView[];
 }
 
@@ -50,7 +52,8 @@ export function createGame(level: Level, givens: Grid): Game {
   return { level, givens, entries: givens.map(() => 0), selected: null, lastEntered: null, notice: null };
 }
 
-export function selectCell(game: Game, cell: number): Game {
+/** `null` selects no cell. */
+export function selectCell(game: Game, cell: number | null): Game {
   return { ...game, selected: cell, notice: null };
 }
 
@@ -65,7 +68,9 @@ export function eraseCell(game: Game): Game {
   return game.selected === null ? game : changeCell(game, game.selected, 0);
 }
 
+/** Every change by the player goes through here. A solved game is locked, so it comes back unchanged. */
 function changeCell(game: Game, cell: number, digit: number): Game {
+  if (isSolved(game)) return game;
   if (game.givens[cell] !== 0) return { ...game, notice: 'given' };
   return {
     ...game,
@@ -97,18 +102,24 @@ export function isSolved(game: Game): boolean {
   return isFull(digits) && !anyConflict(digits);
 }
 
+/** Whether starting another game would lose something the player entered. */
+export function isInProgress(game: Game): boolean {
+  return game.entries.some((digit) => digit !== 0) && !isSolved(game);
+}
+
 export function boardView(game: Game): BoardView {
   const { givens, selected } = game;
   const digits = digitsOf(game);
+  const locked = isSolved(game);
   const cells = digits.map((digit, cell) => ({
     digit,
     given: givens[cell] !== 0,
     conflict: hasConflict(digits, cell),
     selected: cell === selected,
-    peer: selected !== null && PEERS[selected].includes(cell),
-    same: selected !== null && cell !== selected && digit !== 0 && digit === digits[selected],
+    peer: !locked && selected !== null && PEERS[selected].includes(cell),
+    same: !locked && selected !== null && cell !== selected && digit !== 0 && digit === digits[selected],
   }));
-  return { kind: 'board', cells };
+  return { kind: 'board', locked, cells };
 }
 
 function repeatText(digits: Grid, cell: number): string {
@@ -128,5 +139,5 @@ export function statusText(game: Game): string {
   if (isFull(digits) && anyConflict(digits)) return 'Board full, but some numbers repeat.';
   const repeat = lastEntered === null ? '' : repeatText(digits, lastEntered);
   if (repeat !== '') return repeat;
-  return selected === null ? 'Select a cell to start.' : '';
+  return selected === null && !isFull(digits) ? 'Select a cell to start.' : '';
 }
