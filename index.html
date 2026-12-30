@@ -46,7 +46,13 @@
           <button type="button" class="button" value="9">9</button>
           <button type="button" class="button erase" value="0">Erase</button>
         </div>
-        <div id="actions" class="actions"></div>
+        <div id="actions" class="actions">
+          <button type="button" id="notes" class="button" aria-pressed="false">
+            <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            Notes
+          </button>
+          <button type="button" id="undo" class="button" aria-disabled="true">Undo</button>
+        </div>
         <div id="solved" class="solved" hidden>
           <h2 id="solved-title" tabindex="-1">Solved</h2>
           <p id="solved-text"></p>

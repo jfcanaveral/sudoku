@@ -266,3 +266,16 @@ test('shows each of 20 new games per level within 1 s with 4x CPU slowdown (AC4)
   console.log(`AC4, slowdown ${slowdown.toFixed(1)}x, longest of 20 in ms: ${JSON.stringify(longest)}`);
   for (const level of LEVELS) expect(longest[level], level).toBeLessThan(1000);
 });
+
+test('Enter held on New game opens the dialog and starts nothing, until it is pressed again (AC12)', async ({ page }) => {
+  await open(page);
+  const before = await digits(page);
+  await headerButton(page).focus();
+  for (let press = 0; press < 4; press += 1) await page.keyboard.down('Enter'); // All but the first are repeats.
+  await page.keyboard.up('Enter');
+  await expect(dialog(page)).toBeVisible();
+  expect(await digits(page)).toEqual(before);
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toBeHidden();
+  expect(await digits(page)).not.toEqual(before);
+});

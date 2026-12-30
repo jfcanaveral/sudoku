@@ -26,6 +26,18 @@ async function enterRepeat(page: Page): Promise<void> {
   await page.keyboard.press(digits.slice(rowStart, rowStart + 9).find((digit) => digit !== '') ?? '');
 }
 
+/** Switches Notes on and gives three empty cells notes: all nine, three, and in the selected one five. */
+async function enterNotes(page: Page): Promise<void> {
+  const cells = page.getByRole('gridcell');
+  const digits = await cells.allTextContents();
+  const empty = digits.flatMap((digit, cell) => (digit === '' ? [cell] : []));
+  await page.getByRole('button', { name: 'Notes' }).click();
+  for (const [cell, notes] of [[empty[4], '123456789'], [empty[9], '159'], [empty[20], '24568']] as const) {
+    await cells.nth(cell).click();
+    for (const note of notes) await page.keyboard.press(note);
+  }
+}
+
 /** Enters the solution, except in the last `leave` empty cells. */
 async function fill(page: Page, leave = 0): Promise<void> {
   const cells = page.getByRole('gridcell');
@@ -74,6 +86,15 @@ for (const colorScheme of THEMES) {
         await open(page);
         await enterTen(page);
         await shoot(page, testInfo, 'in-play');
+      });
+    }
+
+    for (const [width, height] of [[320, 568], [375, 667], [1280, 800]] as const) {
+      test(`notes at ${width}`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        await enterNotes(page);
+        await shoot(page, testInfo, 'notes');
       });
     }
 
@@ -133,6 +154,7 @@ test('text size at 200%', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await open(page);
   await enterRepeat(page);
+  await enterNotes(page);
   await page.evaluate(() => void (document.documentElement.style.fontSize = '200%'));
   await shoot(page, testInfo, '320-text-200');
   await page.getByRole('button', { name: 'New game' }).click();

@@ -1,11 +1,13 @@
 // Draws the board and turns clicks, focus and keys on it into actions.
 import type { BoardView, CellView } from './core/game';
-import { ROWS } from './core/grid';
+import { DIGITS, ROWS } from './core/grid';
 
 interface BoardActions {
   readonly select: (cell: number) => void;
   /** A digit from 1 to 9, or 0 to erase. */
   readonly enter: (digit: number) => void;
+  readonly toggleNotes: () => void;
+  readonly undo: () => void;
 }
 
 interface Board {
@@ -44,11 +46,25 @@ function mark(el: HTMLElement, attribute: string, on: boolean): void {
   else el.removeAttribute(attribute);
 }
 
-function cellName(index: number, { digit, given, conflict }: CellView): string {
-  const parts = [`Row ${Math.floor(index / 9) + 1}`, `column ${(index % 9) + 1}`, digit === 0 ? 'empty' : `${digit}`];
+function cellName(index: number, { digit, notes, given, conflict }: CellView): string {
+  const undecided = notes.length > 0 ? `notes ${notes.join(', ')}` : 'empty';
+  const parts = [`Row ${Math.floor(index / 9) + 1}`, `column ${(index % 9) + 1}`, digit === 0 ? undecided : `${digit}`];
   if (given) parts.push('given');
   if (conflict) parts.push('conflict');
   return parts.join(', ');
+}
+
+/** Nine places, so that each note is always at the same one. The cell's name has the notes as text. */
+function drawNotes(notes: readonly number[]): HTMLElement {
+  const el = document.createElement('span');
+  el.className = 'notes';
+  el.setAttribute('aria-hidden', 'true');
+  for (const digit of DIGITS) {
+    const place = document.createElement('span');
+    place.textContent = notes.includes(digit) ? `${digit}` : '';
+    el.append(place);
+  }
+  return el;
 }
 
 /** The digit that a key enters, 0 for the keys that erase, or undefined for any other key. */
@@ -58,7 +74,7 @@ function digitOf(key: string): number | undefined {
 }
 
 /** Fills `root` with cells once. Drawing only updates them, because replacing the focused cell would lose the focus. */
-export function createBoard(root: HTMLElement, { select, enter }: BoardActions): Board {
+export function createBoard(root: HTMLElement, { select, enter, toggleNotes, undo }: BoardActions): Board {
   const cells = Array.from({ length: LAST + 1 }, () => element('cell', 'gridcell'));
   root.replaceChildren(
     ...ROWS.map((indexes) => {
@@ -70,7 +86,10 @@ export function createBoard(root: HTMLElement, { select, enter }: BoardActions):
 
   let locked = false;
 
-  const cellAt = (event: Event): number => cells.indexOf(event.target as HTMLElement);
+  const cellAt = (event: Event): number => {
+    const cell = (event.target as Element).closest<HTMLElement>('.cell');
+    return cell ? cells.indexOf(cell) : -1;
+  };
 
   // However a cell gets the focus, it becomes the selected one.
   root.addEventListener('focusin', (event) => {
@@ -82,14 +101,20 @@ export function createBoard(root: HTMLElement, { select, enter }: BoardActions):
   root.addEventListener('click', (event) => cells[cellAt(event)]?.focus());
 
   root.addEventListener('keydown', (event) => {
-    const { key, ctrlKey, metaKey, altKey } = event;
-    if (metaKey || altKey) return;
-    if (locked && (ctrlKey || !key.startsWith('Arrow'))) return;
-    const next = (ctrlKey ? CTRL_MOVES : MOVES).get(key)?.(cellAt(event));
-    const digit = ctrlKey ? undefined : digitOf(key);
+    const { key, ctrlKey, metaKey, altKey, shiftKey, repeat } = event;
+    const command = ctrlKey || metaKey;
+    if (altKey || (locked && (command || !key.startsWith('Arrow')))) return;
+    const next = metaKey ? undefined : (ctrlKey ? CTRL_MOVES : MOVES).get(key)?.(cellAt(event));
+    const digit = command ? undefined : digitOf(key);
+    const letter = key.toLowerCase(); // Caps Lock may be on.
     if (next !== undefined) cells[next].focus();
-    else if (digit !== undefined) enter(digit);
-    else return;
+    else if (digit !== undefined) {
+      if (!repeat) enter(digit); // A key held down would add and remove a note over and over.
+    } else if (letter === 'n' && !command) {
+      if (!repeat) toggleNotes();
+    } else if (letter === 'z' && ctrlKey !== metaKey && !shiftKey) {
+      if (!repeat) undo(); // There is no redo, so holding it too long would lose moves for good.
+    } else return;
     event.preventDefault();
   });
 
@@ -101,7 +126,8 @@ export function createBoard(root: HTMLElement, { select, enter }: BoardActions):
     const tabStop = selected !== -1 ? selected : Math.max(firstEmpty, 0);
     views.forEach((view, index) => {
       const el = cells[index];
-      el.textContent = view.digit === 0 ? '' : `${view.digit}`;
+      if (view.notes.length > 0) el.replaceChildren(drawNotes(view.notes));
+      else el.textContent = view.digit === 0 ? '' : `${view.digit}`;
       el.tabIndex = index === tabStop ? 0 : -1;
       el.setAttribute('aria-label', cellName(index, view));
       mark(el, 'aria-selected', view.selected);

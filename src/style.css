@@ -141,7 +141,9 @@ h1 {
 
 .actions .button {
   flex: 1 1 80px;
+  gap: 4px;
   min-width: auto; /* Grows with its label when browser text is larger. */
+  padding: 0 8px; /* Room for the check icon, so that Notes keeps its width when switched on. */
 }
 
 /* As high as the pad and actions it replaces, so that nothing moves. */
@@ -288,7 +290,8 @@ h1 {
   padding: 0;
 }
 
-.icon svg {
+.icon svg,
+.check {
   width: 1.25rem;
   height: 1.25rem;
   fill: none;
@@ -298,6 +301,14 @@ h1 {
   stroke-linejoin: round;
 }
 
+.check {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 3;
+}
+
+[aria-pressed='false'] > .check,
 [aria-pressed='false'] > .sun,
 [aria-pressed='true'] > .moon {
   display: none;
@@ -316,7 +327,7 @@ h1 {
 }
 
 @media (hover: hover) {
-  .button:not(.primary):hover {
+  .button:not(.primary, [aria-disabled='true']):hover {
     background: var(--peer);
   }
 
@@ -330,13 +341,19 @@ h1 {
   }
 }
 
-.button:not(.primary):active {
+.button:not(.primary, [aria-disabled='true']):active {
   background: var(--selected);
 }
 
 .primary:active {
   border-color: var(--text);
   background: var(--text);
+}
+
+/* Nothing to undo. It keeps its place in the Tab order. */
+.button[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
 }
 
 /* Board: the cell size sets the digit size, so enlarged browser text cannot overflow a cell. */
@@ -354,7 +371,8 @@ h1 {
 }
 
 .board,
-.pad {
+.pad,
+.actions {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;

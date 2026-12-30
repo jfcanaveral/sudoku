@@ -9,6 +9,8 @@ import {
   isSolved,
   selectCell,
   statusText,
+  toggleNotes,
+  undo,
 } from './core/game';
 import type { Game } from './core/game';
 import { generatePuzzle } from './core/generate';
@@ -34,19 +36,34 @@ const meta = byId('meta');
 const status = byId('status');
 const pad = byId('pad');
 const actions = byId('actions');
+const notesButton = byId('notes');
+const undoButton = byId('undo');
 const solvedPanel = byId('solved');
 const solvedTitle = byId('solved-title');
 const solvedText = byId('solved-text');
-const board = createBoard(byId('board'), {
+const boardRoot = byId('board');
+const board = createBoard(boardRoot, {
   // The selected cell also gets the focus again, for example on return to the window. That is not a new action.
   select: (cell) => {
     if (cell !== game.selected) update(selectCell(game, cell));
   },
   enter,
+  toggleNotes: switchNotes,
+  undo: undoLast,
 });
 
 function enter(digit: number): void {
   update(digit === 0 ? eraseCell(game) : enterDigit(game, digit));
+}
+
+function switchNotes(): void {
+  update(toggleNotes(game));
+}
+
+function undoLast(): void {
+  update(undo(game));
+  // It may have selected another cell, and a focused cell is always the selected one.
+  if (boardRoot.contains(document.activeElement)) board.focus();
 }
 
 /** Replaces the game with a different puzzle and puts the player in its first empty cell. */
@@ -73,6 +90,10 @@ function render(): void {
   const solved = isSolved(game);
   pad.hidden = solved;
   actions.hidden = solved;
+  notesButton.setAttribute('aria-pressed', String(game.notesOn));
+  notesButton.classList.toggle('primary', game.notesOn);
+  // Not `disabled`: undoing the last change with the keyboard would then lose the focus.
+  undoButton.setAttribute('aria-disabled', String(game.steps.length === 0));
   solvedPanel.hidden = !solved;
   solvedText.textContent = `You completed this ${game.level} puzzle.`;
 }
@@ -82,8 +103,17 @@ pad.addEventListener('click', (event) => {
   if (key) enter(Number(key.value));
 });
 
+notesButton.addEventListener('click', switchNotes);
+undoButton.addEventListener('click', undoLast);
+
 // Keeps the focus in the board when a key is pressed with a mouse or finger, so that the keyboard still works there.
-pad.addEventListener('mousedown', (event) => event.preventDefault());
+for (const keys of [pad, actions]) keys.addEventListener('mousedown', (event) => event.preventDefault());
+
+// One press is one action. While Enter is held down, a browser clicks the focused button again and again: held on
+// New game, it would open the dialog and then start the game too.
+document.addEventListener('keydown', (event) => {
+  if (event.repeat && event.key === 'Enter') event.preventDefault();
+});
 
 connectNewGame(
   {

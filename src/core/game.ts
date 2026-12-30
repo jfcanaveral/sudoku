@@ -1,5 +1,5 @@
 import type { Level } from './generate';
-import { BOXES, COLUMNS, PEERS, ROWS } from './grid';
+import { bitOf, BOXES, COLUMNS, DIGITS, PEERS, ROWS } from './grid';
 import type { Grid } from './grid';
 
 /** Everything that cannot be worked out from the rest. Conflicts and "solved" can, so they are not stored. */
@@ -8,18 +8,31 @@ export interface Game {
   readonly givens: Grid;
   /** The player's digits. Always 0 where there is a given. */
   readonly entries: Grid;
+  /** The player's notes: a set of digits per cell, made with `bitOf`. Always 0 where there is a digit. */
+  readonly notes: Grid;
+  /** Whether a digit is entered as a note. */
+  readonly notesOn: boolean;
   readonly selected: number | null;
   /** Where the latest digit was entered: only that digit is named in the "repeats" message. */
   readonly lastEntered: number | null;
   /** A message that lasts until the next action. */
   readonly notice: Notice | null;
+  /** One for each change that can be undone, the latest last. */
+  readonly steps: readonly Step[];
 }
 
-type Notice = 'given';
+/** The cell that a change was made in, and what that change replaced. */
+interface Step extends Pick<Game, 'entries' | 'notes' | 'lastEntered'> {
+  readonly cell: number;
+}
+
+type Notice = 'given' | 'filled' | 'notesOn' | 'notesOff' | 'undone';
 
 export interface CellView {
   /** 0 is an empty cell. */
   readonly digit: number;
+  /** In digit order. */
+  readonly notes: readonly number[];
   readonly given: boolean;
   readonly conflict: boolean;
   readonly selected: boolean;
@@ -39,6 +52,10 @@ export interface BoardView {
 
 const NOTICES: Readonly<Record<Notice, string>> = {
   given: 'This number is part of the puzzle.',
+  filled: 'Erase the number to add notes.',
+  notesOn: 'Notes on.',
+  notesOff: 'Notes off.',
+  undone: 'Last move undone.',
 };
 
 /** In the order in which a repeat is named. */
@@ -49,7 +66,18 @@ const REPEATS = [
 ];
 
 export function createGame(level: Level, givens: Grid): Game {
-  return { level, givens, entries: givens.map(() => 0), selected: null, lastEntered: null, notice: null };
+  const none = givens.map(() => 0);
+  return {
+    level,
+    givens,
+    entries: none,
+    notes: none,
+    notesOn: false,
+    selected: null,
+    lastEntered: null,
+    notice: null,
+    steps: [],
+  };
 }
 
 /** `null` selects no cell. */
@@ -57,27 +85,53 @@ export function selectCell(game: Game, cell: number | null): Game {
   return { ...game, selected: cell, notice: null };
 }
 
-/** Puts a digit from 1 to 9 in the selected cell. */
+/** Puts a digit from 1 to 9 in the selected cell. With Notes on, adds or removes it as a note instead. */
 export function enterDigit(game: Game, digit: number): Game {
-  const { selected, entries } = game;
-  if (selected === null || entries[selected] === digit) return game;
-  return changeCell(game, selected, digit);
+  const { selected, entries, notes, notesOn } = game;
+  if (selected === null) return { ...game, notice: null };
+  if (!notesOn) return changeCell(game, selected, digit, 0);
+  return changeCell(game, selected, entries[selected], notes[selected] ^ bitOf(digit));
 }
 
+/** Clears the digit or all notes of the selected cell. */
 export function eraseCell(game: Game): Game {
-  return game.selected === null ? game : changeCell(game, game.selected, 0);
+  return game.selected === null ? { ...game, notice: null } : changeCell(game, game.selected, 0, 0);
 }
 
-/** Every change by the player goes through here. A solved game is locked, so it comes back unchanged. */
-function changeCell(game: Game, cell: number, digit: number): Game {
+/** Every change to a cell goes through here, except undo. A solved game is locked, so it comes back unchanged. */
+function changeCell(game: Game, cell: number, digit: number, notes: number): Game {
   if (isSolved(game)) return game;
   if (game.givens[cell] !== 0) return { ...game, notice: 'given' };
+  if (digit !== 0 && notes !== 0) return { ...game, notice: 'filled' };
+  if (digit === game.entries[cell] && notes === game.notes[cell]) return { ...game, notice: null };
+  const { entries, lastEntered, steps } = game;
   return {
     ...game,
-    entries: game.entries.map((old, at) => (at === cell ? digit : old)),
-    lastEntered: digit === 0 ? game.lastEntered : cell,
+    entries: replaceAt(entries, cell, digit),
+    notes: replaceAt(game.notes, cell, notes),
+    lastEntered: digit === 0 ? lastEntered : cell,
     notice: null,
+    steps: [...steps, { cell, entries, notes: game.notes, lastEntered }],
   };
+}
+
+function replaceAt(grid: Grid, cell: number, value: number): Grid {
+  return grid.map((old, at) => (at === cell ? value : old));
+}
+
+export function toggleNotes(game: Game): Game {
+  if (isSolved(game)) return game;
+  const notesOn = !game.notesOn;
+  return { ...game, notesOn, notice: notesOn ? 'notesOn' : 'notesOff' };
+}
+
+/** Takes back the latest change and selects its cell. */
+export function undo(game: Game): Game {
+  if (isSolved(game)) return game;
+  const last = game.steps.at(-1);
+  if (!last) return { ...game, notice: null };
+  const { cell, ...before } = last;
+  return { ...game, ...before, selected: cell, notice: 'undone', steps: game.steps.slice(0, -1) };
 }
 
 /** Givens and entries together. */
@@ -104,15 +158,16 @@ export function isSolved(game: Game): boolean {
 
 /** Whether starting another game would lose something the player entered. */
 export function isInProgress(game: Game): boolean {
-  return game.entries.some((digit) => digit !== 0) && !isSolved(game);
+  return [...game.entries, ...game.notes].some((value) => value !== 0) && !isSolved(game);
 }
 
 export function boardView(game: Game): BoardView {
-  const { givens, selected } = game;
+  const { givens, notes, selected } = game;
   const digits = digitsOf(game);
   const locked = isSolved(game);
   const cells = digits.map((digit, cell) => ({
     digit,
+    notes: DIGITS.filter((note) => (notes[cell] & bitOf(note)) !== 0),
     given: givens[cell] !== 0,
     conflict: hasConflict(digits, cell),
     selected: cell === selected,

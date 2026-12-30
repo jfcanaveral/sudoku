@@ -5,8 +5,8 @@ import { fixPuzzle } from './support';
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 /**
- * Starts a game with a repeat in it and adds what later tasks bring: the longest header text, the other controls
- * and notes. It keeps the size checks honest before those exist.
+ * Starts a game with Notes on, a cell with all nine notes and a repeat in it, and adds what a later task brings: the
+ * longest header text and the Pause button. It keeps the size checks honest before those exist.
  */
 async function openFull(page: Page): Promise<void> {
   await fixPuzzle(page);
@@ -20,6 +20,15 @@ async function openFull(page: Page): Promise<void> {
   await page.locator('#pad').getByRole('button', { name: String(repeated) }).click();
   await expect(cells.nth(target)).toHaveAttribute('aria-invalid', 'true');
 
+  await page.getByRole('button', { name: 'Notes' }).click();
+  const [first, second] = givens.flatMap((digit, i) => (digit === 0 && i !== target ? [i] : []));
+  for (const [cell, notes] of [[first, '123456789'], [second, '147']] as const) {
+    await cells.nth(cell).click();
+    for (const note of notes) await page.keyboard.press(note);
+  }
+  await cells.nth(target).click(); // The status line names the repeat again.
+  await expect(page.getByRole('status')).toHaveText(`${repeated} repeats in this row.`);
+
   await page.evaluate(() => {
     const add = (parent: string, tag: string, text: string, className = ''): void => {
       const el = document.createElement(tag);
@@ -29,21 +38,7 @@ async function openFull(page: Page): Promise<void> {
     };
     document.querySelector('#meta')!.textContent = 'Medium · ';
     add('#meta', 'span', '10:02:34', 'time');
-    add('.actions', 'button', 'Notes', 'button primary');
-    add('.actions', 'button', 'Undo', 'button');
     add('.actions', 'button', 'Pause', 'button');
-
-    const empty = [...document.querySelectorAll('.cell')].filter((cell) => cell.textContent === '');
-    empty.slice(0, 2).forEach((cell, i) => {
-      const notes = document.createElement('span');
-      notes.className = 'notes';
-      for (let n = 1; n <= 9; n++) {
-        const note = document.createElement('span');
-        note.textContent = i === 0 || n % 3 === 1 ? String(n) : '';
-        notes.append(note);
-      }
-      cell.replaceChildren(notes);
-    });
   });
   await page.evaluate(() => document.fonts.ready);
 }
