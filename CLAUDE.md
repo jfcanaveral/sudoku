@@ -15,7 +15,7 @@ Vanilla TypeScript (no UI framework), Vite for the dev server and build, Vitest 
 - `npm run e2e`: build, serve and test the production bundle in Chrome. Chrome does not start inside the Claude Code Bash sandbox, so this one runs outside it, with approval.
 
 ## Layout
-- `src/core/` (planned): game rules and puzzle generation as pure functions. No page access and no imports from outside the folder.
+- `src/core/`: puzzle generation and (planned) game rules as pure functions. No page access and no imports from outside the folder.
 - `src/main.ts`: starts the page; will connect the core to the screen.
 - `tests/`: Vitest, in Node by default; a test that needs a page starts with `// @vitest-environment jsdom`. `e2e/`: Playwright.
 
