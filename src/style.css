@@ -179,8 +179,8 @@ h1 {
 }
 
 .pad .erase {
-  padding: 0 calc(12px - 0.375rem); /* 6 px, giving way to the label when browser text is larger. */
-  font-size: 1rem;
+  padding: 0 4px;
+  font-size: 0.875rem; /* Smaller than other labels, so that all pad keys are equally wide. */
 }
 
 @media (hover: hover) {

@@ -3,7 +3,7 @@
 Static web page for playing Sudoku in a phone or desktop browser. No login, no backend, no analytics.
 
 ## Stack
-Vanilla TypeScript (no UI framework), Vite for the dev server and build, Vitest for unit and DOM tests (jsdom), Playwright for browser tests in the installed Chrome. Font: Inter, served by the app (planned). Node `^22.22.2 || ^24.15.0 || >=26.0.0` (`engines.node` in `package.json`).
+Vanilla TypeScript (no UI framework), Vite for the dev server and build, Vitest for unit and DOM tests (jsdom), Playwright for browser tests in the installed Chrome. Font: Inter, served by the app. Node `^22.22.2 || ^24.15.0 || >=26.0.0` (`engines.node` in `package.json`).
 
 ## Commands
 - `npm ci`: install exact versions from the lockfile. Where `~/.npm` is not writable, add `--cache "$TMPDIR/npm-cache"`.
@@ -15,9 +15,10 @@ Vanilla TypeScript (no UI framework), Vite for the dev server and build, Vitest 
 - `npm run e2e`: build, serve and test the production bundle in Chrome. Chrome does not start inside the Claude Code Bash sandbox, so this one runs outside it, with approval.
 
 ## Layout
-- `src/core/`: puzzle generation and (planned) game rules as pure functions. No page access and no imports from outside the folder.
-- `src/main.ts`: starts the page; will connect the core to the screen.
-- `tests/`: Vitest, in Node by default; a test that needs a page starts with `// @vitest-environment jsdom`. `e2e/`: Playwright.
+- `src/core/`: puzzle generation and game rules as pure functions. No page access and no imports from outside the folder.
+- `src/main.ts`: starts the page, keeps the game state and connects the core to the screen.
+- `src/board.ts`: draws the board and handles focus and keys on it. It updates the cells in place, because replacing the focused cell would lose the focus.
+- `tests/`: Vitest, in Node by default; a test that needs a page starts with `// @vitest-environment jsdom`. `e2e/`: Playwright. For the same puzzle in every run, the browser tests replace `Math.random` before the page loads; the app itself has no test hook. `e2e/screens.spec.ts` saves review images in `test-results/`.
 
 ## Conventions
 - Write to the page with `textContent` and attributes only, never HTML strings. `tests/project.test.ts` rejects the unsafe APIs.

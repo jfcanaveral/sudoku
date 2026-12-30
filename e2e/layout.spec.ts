@@ -1,60 +1,52 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fixPuzzle } from './support';
 
 // No transitions, so that colours are final when they are measured or photographed.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-const PUZZLE = '530070000600195000098000060800060003400803001700020006060000280000419005000080079';
-
 /**
- * Opens the page and adds what later tasks bring: the longest header text, the other controls and a
- * game in progress. It keeps the size checks honest before those controls exist.
+ * Starts a game with a repeat in it and adds what later tasks bring: the longest header text, the other controls
+ * and notes. It keeps the size checks honest before those exist.
  */
 async function openFull(page: Page): Promise<void> {
+  await fixPuzzle(page);
   await page.goto('/');
-  await page.evaluate((puzzle) => {
-    const add = (parent: string, tag: string, text: string, className = ''): HTMLElement => {
+  const cells = page.getByRole('gridcell');
+  const givens = (await cells.allTextContents()).map(Number);
+  const target = givens.findIndex((digit, i) => digit === 0 && i >= 36); // In the middle row or below.
+  const rowStart = target - (target % 9);
+  const repeated = givens.slice(rowStart, rowStart + 9).find((digit) => digit !== 0);
+  await cells.nth(target).click();
+  await page.locator('#pad').getByRole('button', { name: String(repeated) }).click();
+  await expect(cells.nth(target)).toHaveAttribute('aria-invalid', 'true');
+
+  await page.evaluate(() => {
+    const add = (parent: string, tag: string, text: string, className = ''): void => {
       const el = document.createElement(tag);
       el.textContent = text;
       el.className = className;
       document.querySelector(parent)?.append(el);
-      return el;
     };
-    add('#meta', 'span', 'Medium · ');
+    document.querySelector('#meta')!.textContent = 'Medium · ';
     add('#meta', 'span', '10:02:34', 'time');
     add('.header-controls', 'button', 'New game', 'button outlined');
     add('.header-controls', 'button', '☾', 'button outlined icon');
-    add('#status', 'span', 'Board full, but some numbers repeat.');
     add('.actions', 'button', 'Notes', 'button primary');
     add('.actions', 'button', 'Undo', 'button');
     add('.actions', 'button', 'Pause', 'button');
 
-    const cells = [...document.querySelectorAll('.cell')];
-    cells.forEach((cell, i) => {
-      if (puzzle[i] !== '0') {
-        cell.textContent = puzzle[i] ?? '';
-        cell.setAttribute('aria-readonly', 'true');
-      }
-      const [row, column] = [Math.floor(i / 9), i % 9];
-      if (row === 4 || column === 4 || (row > 2 && row < 6 && column > 2 && column < 6)) cell.classList.add('peer');
-      if (puzzle[i] === '5') cell.classList.add('same');
-    });
-    const enter = (i: number, digit: string): void => void (cells[i]!.textContent = digit);
-    enter(2, '4');
-    enter(40, '5');
-    cells[40]!.setAttribute('aria-selected', 'true');
-    enter(72, '9');
-    for (const i of [72, 80]) cells[i]!.setAttribute('aria-invalid', 'true');
-    for (const i of [10, 50]) {
+    const empty = [...document.querySelectorAll('.cell')].filter((cell) => cell.textContent === '');
+    empty.slice(0, 2).forEach((cell, i) => {
       const notes = document.createElement('span');
       notes.className = 'notes';
       for (let n = 1; n <= 9; n++) {
         const note = document.createElement('span');
-        note.textContent = i === 10 || n % 3 === 1 ? String(n) : '';
+        note.textContent = i === 0 || n % 3 === 1 ? String(n) : '';
         notes.append(note);
       }
-      cells[i]!.replaceChildren(notes);
-    }
-  }, PUZZLE);
+      cell.replaceChildren(notes);
+    });
+  });
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -62,7 +54,7 @@ async function openFull(page: Page): Promise<void> {
 async function expectTidy(page: Page, minControl = 44): Promise<void> {
   const report = await page.evaluate(() => {
     const boxes = (selector: string) => [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
-    const items = [...document.querySelectorAll('.title, .board, .status, .button')];
+    const items = [...document.querySelectorAll('.title, .board, .status, button')];
     const overlaps: string[] = [];
     items.forEach((a, i) => {
       for (const b of items.slice(i + 1)) {
@@ -74,11 +66,11 @@ async function expectTidy(page: Page, minControl = 44): Promise<void> {
     return {
       overlaps,
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      spills: [...document.querySelectorAll('.title, .status, .button, .cell')]
+      spills: [...document.querySelectorAll('.title, .status, button, .cell')]
         .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
         .map((el) => `${el.className}: ${el.textContent}`),
       smallestCell: Math.min(...boxes('.cell').flatMap((box) => [box.width, box.height])),
-      smallestControl: Math.min(...boxes('.button').flatMap((box) => [box.width, box.height])),
+      smallestControl: Math.min(...boxes('button').flatMap((box) => [box.width, box.height])),
       cells: boxes('.cell').length,
     };
   });
@@ -121,25 +113,24 @@ for (const { width, height, board: size, columns, fits } of sizes) {
     expect(await page.locator('#pad .button').allTextContents()).toEqual([...'123456789', 'Erase']);
     expect(new Set(keys.map((key) => Math.round(key.x))).size).toBe(5);
     expect(new Set(keys.map((key) => Math.round(key.y))).size).toBe(2);
-    expect(Math.max(...keys.map((key) => key.width)) - Math.min(...keys.map((key) => key.width))).toBeLessThan(10);
+    expect(Math.max(...keys.map((key) => key.width)) - Math.min(...keys.map((key) => key.width))).toBeLessThan(1);
   });
 }
 
 test.describe('phone on its side', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test('uses two columns and fits the board to the height (AC18, AC20)', async ({ page }, testInfo) => {
+  test('uses two columns and fits the board to the height (AC18, AC20)', async ({ page }) => {
     await openFull(page);
     await expectTidy(page);
     const [board, panel] = [await box(page, '#board'), await box(page, '.panel')];
     expect(panel.x).toBeGreaterThan(board.x + board.width);
     expect(board.width).toBeGreaterThanOrEqual(280);
     expect(board.y + board.height).toBeLessThanOrEqual(390);
-    await page.screenshot({ path: testInfo.outputPath('844-light.png') });
   });
 });
 
-test('grows labels but not board digits when browser text is 200% (AC18, AC26)', async ({ page }, testInfo) => {
+test('grows labels but not board digits when browser text is 200% (AC18, AC26)', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openFull(page);
   const fontSize = (selector: string) =>
@@ -151,7 +142,6 @@ test('grows labels but not board digits when browser text is 200% (AC18, AC26)',
   expect(await fontSize('.actions .button')).toBe((before[0] ?? 0) * 2);
   expect(await fontSize('.cell')).toBe(before[1]);
   await expectTidy(page);
-  await page.screenshot({ path: testInfo.outputPath('320-text-200.png'), fullPage: true });
 });
 
 test('uses Inter with tabular numerals at the specified sizes (AC26)', async ({ page }) => {
@@ -183,7 +173,7 @@ test('uses Inter with tabular numerals at the specified sizes (AC26)', async ({ 
   });
   expect(type.faces).toEqual(['Inter loaded']);
   expect(type.family).toMatch(/^"?Inter"?, system-ui, sans-serif$/);
-  expect(type.sizes).toEqual(['20/700', '14/500', '14/500', '16/500', '24/500', '16/500']);
+  expect(type.sizes).toEqual(['20/700', '14/500', '14/500', '16/500', '24/500', '14/500']);
   expect(type.weights).toEqual(['700', '400']);
   expect(type.digit).toBeCloseTo(0.6, 2);
   expect(type.note).toBeCloseTo(0.28, 2);
@@ -281,16 +271,3 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('main')).toBeHidden();
   });
 });
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`review images, ${colorScheme}`, async ({ page }, testInfo) => {
-    await page.emulateMedia({ colorScheme });
-    for (const [width, height] of [[320, 568], [375, 667], [1280, 800]] as const) {
-      await page.setViewportSize({ width, height });
-      await openFull(page);
-      await page.screenshot({ path: testInfo.outputPath(`${width}-${colorScheme}.png`) });
-    }
-    await page.goto('/');
-    await page.screenshot({ path: testInfo.outputPath(`1280-${colorScheme}-as-shipped.png`) });
-  });
-}
