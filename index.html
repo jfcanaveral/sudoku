@@ -3,14 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Sudoku</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
     <noscript><p>Turn on JavaScript to play Sudoku.</p></noscript>
     <main id="app" hidden>
-      <h1>Sudoku</h1>
+      <header class="header">
+        <div class="title">
+          <h1>Sudoku</h1>
+          <p id="meta" class="meta"></p>
+        </div>
+        <div class="header-controls"></div>
+      </header>
+      <div id="board" class="board"></div>
+      <div class="panel">
+        <p id="status" class="status" role="status"></p>
+        <div id="pad" class="pad">
+          <button type="button" class="button">1</button>
+          <button type="button" class="button">2</button>
+          <button type="button" class="button">3</button>
+          <button type="button" class="button">4</button>
+          <button type="button" class="button">5</button>
+          <button type="button" class="button">6</button>
+          <button type="button" class="button">7</button>
+          <button type="button" class="button">8</button>
+          <button type="button" class="button">9</button>
+          <button type="button" class="button erase">Erase</button>
+        </div>
+        <div class="actions"></div>
+      </div>
     </main>
   </body>
 </html>
