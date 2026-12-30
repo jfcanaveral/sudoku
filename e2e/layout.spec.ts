@@ -4,13 +4,14 @@ import { fixPuzzle } from './support';
 // No transitions, so that colours are final when they are measured or photographed.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-/**
- * Starts a game with Notes on, a cell with all nine notes and a repeat in it, and adds what a later task brings: the
- * longest header text and the Pause button. It keeps the size checks honest before those exist.
- */
+/** Starts a Medium game with Notes on, a cell with all nine notes, a repeat, and a time of more than ten hours. */
 async function openFull(page: Page): Promise<void> {
   await fixPuzzle(page);
+  await page.clock.install();
   await page.goto('/');
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('radio', { name: 'Medium' }).check();
+  await page.getByRole('button', { name: 'Start game' }).click();
   const cells = page.getByRole('gridcell');
   const givens = (await cells.allTextContents()).map(Number);
   const target = givens.findIndex((digit, i) => digit === 0 && i >= 36); // In the middle row or below.
@@ -29,18 +30,15 @@ async function openFull(page: Page): Promise<void> {
   await cells.nth(target).click(); // The status line names the repeat again.
   await expect(page.getByRole('status')).toHaveText(`${repeated} repeats in this row.`);
 
-  await page.evaluate(() => {
-    const add = (parent: string, tag: string, text: string, className = ''): void => {
-      const el = document.createElement(tag);
-      el.textContent = text;
-      el.className = className;
-      document.querySelector(parent)?.append(el);
-    };
-    document.querySelector('#meta')!.textContent = 'Medium · ';
-    add('#meta', 'span', '10:02:34', 'time');
-    add('.actions', 'button', 'Pause', 'button');
-  });
+  await showTime(page, '10:02:34');
+  await expect(page.locator('#meta')).toHaveText('Medium · Time 10:02:34');
   await page.evaluate(() => document.fonts.ready);
+}
+
+/** Stops the page's clock, so that the game does not write the time again, and writes one that takes hours to reach. */
+async function showTime(page: Page, text: string): Promise<void> {
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.locator('#time').evaluate((el, time) => void (el.textContent = time), text);
 }
 
 /** Fails if anything scrolls sideways, spills out of its box, overlaps or is too small. */

@@ -8,6 +8,7 @@ interface BoardActions {
   readonly enter: (digit: number) => void;
   readonly toggleNotes: () => void;
   readonly undo: () => void;
+  readonly pause: () => void;
 }
 
 interface Board {
@@ -73,19 +74,25 @@ function digitOf(key: string): number | undefined {
   return /^[0-9]$/.test(key) ? Number(key) : undefined;
 }
 
-/** Fills `root` with cells once. Drawing only updates them, because replacing the focused cell would lose the focus. */
-export function createBoard(root: HTMLElement, { select, enter, toggleNotes, undo }: BoardActions): Board {
+/**
+ * Makes the cells once. Drawing only updates them, because replacing the focused cell would lose the focus. While the
+ * game is paused, `cover` takes their place in `root`, and there is no grid.
+ */
+export function createBoard(
+  root: HTMLElement,
+  cover: HTMLElement,
+  { select, enter, toggleNotes, undo, pause }: BoardActions,
+): Board {
   const cells = Array.from({ length: LAST + 1 }, () => element('cell', 'gridcell'));
-  root.replaceChildren(
-    ...ROWS.map((indexes) => {
-      const row = element('row', 'row');
-      row.append(...indexes.map((index) => cells[index]));
-      return row;
-    }),
-  );
+  const rows = ROWS.map((indexes) => {
+    const row = element('row', 'row');
+    row.append(...indexes.map((index) => cells[index]));
+    return row;
+  });
 
   let locked = false;
 
+  /** -1 outside a cell: the Resume button is in `root` too. */
   const cellAt = (event: Event): number => {
     const cell = (event.target as Element).closest<HTMLElement>('.cell');
     return cell ? cells.indexOf(cell) : -1;
@@ -101,10 +108,12 @@ export function createBoard(root: HTMLElement, { select, enter, toggleNotes, und
   root.addEventListener('click', (event) => cells[cellAt(event)]?.focus());
 
   root.addEventListener('keydown', (event) => {
+    const from = cellAt(event);
+    if (from === -1) return;
     const { key, ctrlKey, metaKey, altKey, shiftKey, repeat } = event;
     const command = ctrlKey || metaKey;
     if (altKey || (locked && (command || !key.startsWith('Arrow')))) return;
-    const next = metaKey ? undefined : (ctrlKey ? CTRL_MOVES : MOVES).get(key)?.(cellAt(event));
+    const next = metaKey ? undefined : (ctrlKey ? CTRL_MOVES : MOVES).get(key)?.(from);
     const digit = command ? undefined : digitOf(key);
     const letter = key.toLowerCase(); // Caps Lock may be on.
     if (next !== undefined) cells[next].focus();
@@ -112,13 +121,26 @@ export function createBoard(root: HTMLElement, { select, enter, toggleNotes, und
       if (!repeat) enter(digit); // A key held down would add and remove a note over and over.
     } else if (letter === 'n' && !command) {
       if (!repeat) toggleNotes();
+    } else if (letter === 'p' && !command) {
+      if (!repeat) pause();
     } else if (letter === 'z' && ctrlKey !== metaKey && !shiftKey) {
       if (!repeat) undo(); // There is no redo, so holding it too long would lose moves for good.
     } else return;
     event.preventDefault();
   });
 
+  const drawCover = (): void => {
+    if (cover.parentElement === root && root.childElementCount === 1) return; // Moving it would take the focus from Resume.
+    root.removeAttribute('role');
+    root.removeAttribute('aria-label');
+    root.replaceChildren(cover);
+  };
+
   const draw = (board: BoardView): void => {
+    if (board.kind === 'paused') {
+      drawCover();
+      return;
+    }
     const { cells: views } = board;
     locked = board.locked;
     const selected = views.findIndex((view) => view.selected);
@@ -136,6 +158,10 @@ export function createBoard(root: HTMLElement, { select, enter, toggleNotes, und
       el.classList.toggle('peer', view.peer);
       el.classList.toggle('same', view.same);
     });
+    if (rows[0].parentElement === root) return;
+    root.setAttribute('role', 'grid');
+    root.setAttribute('aria-label', 'Sudoku board');
+    root.replaceChildren(...rows);
   };
 
   const focus = (): void => cells.find((cell) => cell.tabIndex === 0)?.focus();

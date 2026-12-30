@@ -16,7 +16,7 @@
       <header class="header">
         <div class="title">
           <h1>Sudoku</h1>
-          <p id="meta" class="meta"></p>
+          <p id="meta" class="meta"><span id="level"></span> · <span class="visually-hidden">Time</span> <span id="time" class="time" role="timer"></span></p>
         </div>
         <div class="header-controls">
           <button type="button" id="new-game" class="button outlined">New game</button>
@@ -31,7 +31,14 @@
           </button>
         </div>
       </header>
-      <div id="board" class="board" role="grid" aria-label="Sudoku board"></div>
+      <div id="board" class="board">
+        <div id="paused" class="paused">
+          <h2 id="paused-title">Paused</h2>
+          <p id="paused-text">The board is hidden until you resume.</p>
+          <button type="button" id="resume" class="button primary" aria-describedby="paused-title paused-text">Resume</button>
+        </div>
+      </div>
+      <p class="print-only">The board is not included when printing.</p>
       <div class="panel">
         <p id="status" class="status" role="status"></p>
         <div id="pad" class="pad">
@@ -52,10 +59,12 @@
             Notes
           </button>
           <button type="button" id="undo" class="button" aria-disabled="true">Undo</button>
+          <button type="button" id="pause" class="button">Pause</button>
         </div>
         <div id="solved" class="solved" hidden>
           <h2 id="solved-title" tabindex="-1">Solved</h2>
           <p id="solved-text"></p>
+          <p id="solved-time"></p>
           <button type="button" id="solved-new-game" class="button primary">New game</button>
         </div>
       </div>

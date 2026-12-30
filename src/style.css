@@ -115,6 +115,21 @@ h1 {
   color: var(--text);
 }
 
+/* Takes the place of the board on paper. */
+.print-only {
+  display: none;
+}
+
+/* Only for screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .panel {
   display: flex;
   flex-direction: column;
@@ -350,6 +365,14 @@ h1 {
   background: var(--text);
 }
 
+/* The pad and actions while the game is paused, also Notes when it is on. */
+[inert] .button {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: default;
+}
+
 /* Nothing to undo. It keeps its place in the Tab order. */
 .button[aria-disabled='true'] {
   color: var(--muted);
@@ -413,6 +436,33 @@ h1 {
   inset: auto 0 0;
   border-bottom: 1px solid var(--line);
   content: '';
+}
+
+/* Covers the whole board while the game is paused. */
+.paused {
+  display: flex;
+  flex-direction: column;
+  grid-row: 1 / -1;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  text-align: center;
+}
+
+.paused h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.paused p {
+  line-height: 1.25; /* So that the smallest board also holds text at 200%. */
+  text-wrap: balance; /* No single word on the last line. */
+}
+
+.paused .button {
+  margin-top: 8px;
 }
 
 /* Later rules win: conflict, then selected or same digit, then row, column and box. */
@@ -540,5 +590,39 @@ h1 {
   main {
     grid-template-columns: minmax(280px, calc(100dvh - 72px)) 280px;
     column-gap: 32px;
+  }
+}
+
+/* On paper: no board and no controls. Last, so that it wins over the layouts above. */
+@media print {
+  /* Browsers leave out backgrounds, so the light text of the dark theme would be hard to read. */
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
+
+  main {
+    display: block;
+    min-height: 0;
+  }
+
+  .board,
+  .status,
+  .pad,
+  .actions,
+  .dialog,
+  .button {
+    display: none;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .solved {
+    align-items: flex-start;
+    min-height: 0;
+    padding-top: 24px;
+    text-align: left;
   }
 }

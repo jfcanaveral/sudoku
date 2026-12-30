@@ -99,6 +99,16 @@ for (const colorScheme of THEMES) {
     }
 
     for (const [width, height] of [[320, 568], [375, 667], [1280, 800]] as const) {
+      test(`paused at ${width}`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        await enterNotes(page);
+        await page.getByRole('button', { name: 'Pause' }).click();
+        await shoot(page, testInfo, 'paused');
+      });
+    }
+
+    for (const [width, height] of [[320, 568], [375, 667], [1280, 800]] as const) {
       test(`new game dialog and solved panel at ${width}`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height });
         await open(page);
@@ -114,6 +124,16 @@ for (const colorScheme of THEMES) {
         await shoot(page, testInfo, 'solved');
       });
     }
+
+    test('print preview', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 794, height: 1123 }); // A4 at 96 px per inch.
+      await open(page);
+      await page.emulateMedia({ media: 'print' });
+      await shoot(page, testInfo, 'print');
+      await page.emulateMedia({ media: null });
+      await fill(page);
+      await page.pdf({ path: testInfo.outputPath('print-solved.pdf'), format: 'A4' });
+    });
 
     test('keyboard focus on the header buttons, in the board, then on a pad key at 1280', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -141,6 +161,18 @@ for (const [system, chosen] of [['light', 'dark'], ['dark', 'light']] as const) 
   });
 }
 
+test('a Medium game of more than an hour at 320', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.install();
+  await open(page);
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('radio', { name: 'Medium' }).check();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await page.clock.pauseAt(Date.now() + 60_000); // Otherwise the game would write its own time again.
+  await page.locator('#time').evaluate((el) => void (el.textContent = '1:02:34'));
+  await shoot(page, testInfo, '320-medium-hours');
+});
+
 test('both sides of the layout change', async ({ page }, testInfo) => {
   await open(page);
   await enterRepeat(page);
@@ -159,6 +191,9 @@ test('text size at 200%', async ({ page }, testInfo) => {
   await shoot(page, testInfo, '320-text-200');
   await page.getByRole('button', { name: 'New game' }).click();
   await shoot(page, testInfo, '320-text-200-dialog');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await shoot(page, testInfo, '320-text-200-paused');
 });
 
 test.describe('phone on its side', () => {
@@ -170,5 +205,8 @@ test.describe('phone on its side', () => {
     await shoot(page, testInfo, '844');
     await page.getByRole('button', { name: 'New game' }).click();
     await shoot(page, testInfo, '844-dialog');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await shoot(page, testInfo, '844-paused');
   });
 });

@@ -214,32 +214,20 @@ for (const [colorScheme, accent, onAccent, surface, muted, text, peer] of [
 }
 
 for (const [width, height] of [[320, 568], [375, 667], [1280, 800]] as const) {
-  test(`the action row is even and does not move, with two buttons and with three, at ${width} (AC18, AC19)`, async ({ page }) => {
+  test(`the action row is even and does not move at ${width} (AC18, AC19)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     const boxes = () =>
       page.locator('#actions button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
     const row = await page.locator('#actions').boundingBox();
-    for (const count of [2, 3]) {
-      if (count === 3) {
-        // The Pause button that T9 brings.
-        await page.locator('#actions').evaluate((el) => {
-          const pause = document.createElement('button');
-          pause.className = 'button';
-          pause.textContent = 'Pause';
-          el.append(pause);
-        });
-      }
-      const off = await boxes();
-      expect(off).toHaveLength(count);
-      expect(new Set(off.map((box) => box.y)).size).toBe(1);
-      const widths = off.map((box) => box.width);
-      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
-      expect(off[count - 1].right).toBeCloseTo((row?.x ?? 0) + (row?.width ?? 0), 0);
-      await notes(page).click();
-      expect(await boxes()).toEqual(off);
-      await notes(page).click();
-    }
+    const off = await boxes();
+    expect(off).toHaveLength(3);
+    expect(new Set(off.map((box) => box.y)).size).toBe(1);
+    const widths = off.map((box) => box.width);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+    expect(off[2].right).toBeCloseTo((row?.x ?? 0) + (row?.width ?? 0), 0);
+    await notes(page).click();
+    expect(await boxes()).toEqual(off);
   });
 }
 

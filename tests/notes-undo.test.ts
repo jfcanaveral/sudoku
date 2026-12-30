@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import html from '../index.html?raw';
 import {
-  boardView,
+  boardView as viewOf,
   createGame,
   enterDigit,
   eraseCell,
@@ -13,7 +13,7 @@ import {
   toggleNotes,
   undo,
 } from '../src/core/game';
-import type { Game } from '../src/core/game';
+import type { Game, OpenView } from '../src/core/game';
 
 const parse = (text: string): number[] => [...text].map(Number);
 
@@ -33,6 +33,13 @@ const M7 = 'Last move undone.';
 
 const { generatePuzzle } = vi.hoisted(() => ({ generatePuzzle: vi.fn<(level: string) => number[]>() }));
 vi.mock('../src/core/generate', () => ({ generatePuzzle }));
+
+/** The view of a game that is not paused. */
+function boardView(game: Game): OpenView {
+  const view = viewOf(game);
+  if (view.kind !== 'board') throw new Error('The board is not shown');
+  return view;
+}
 
 describe('rules', () => {
   const newGame = (): Game => createGame('easy', GIVENS);
@@ -262,8 +269,8 @@ describe('screen', () => {
     await import('../src/main');
   });
 
-  it('has the Notes and Undo buttons, in that order, and no control that does nothing yet', () => {
-    expect([...find('#actions').children].map((el) => el.textContent?.trim())).toEqual(['Notes', 'Undo']);
+  it('has the Notes, Undo and Pause buttons, in that order', () => {
+    expect([...find('#actions').children].map((el) => el.textContent?.trim())).toEqual(['Notes', 'Undo', 'Pause']);
     expect(notes().getAttribute('aria-pressed')).toBe('false');
     expect(undoButton().getAttribute('aria-disabled')).toBe('true');
   });
@@ -360,7 +367,6 @@ describe('screen', () => {
       ['n', { ctrlKey: true }],
       ['n', { metaKey: true }],
       ['n', { altKey: true }],
-      ['p', {}],
       ['y', { ctrlKey: true }],
     ];
     for (const [key, modifiers] of others) expect(press(key, modifiers), key + JSON.stringify(modifiers)).toBe(false);

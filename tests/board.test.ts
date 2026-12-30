@@ -49,7 +49,7 @@ beforeEach(async () => {
 describe('a first visit (AC6)', () => {
   it('shows a playable Easy puzzle with nothing selected, and M1', () => {
     expect(find('#app').hidden).toBe(false);
-    expect(find('#meta').textContent).toBe('Easy');
+    expect(find('#level').textContent).toBe('Easy');
     expect(cells().map((el) => Number(el.textContent))).toEqual(GIVENS);
     expect(selected()).toEqual([]);
     expect(status()).toBe(M1);

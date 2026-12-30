@@ -19,6 +19,9 @@ export interface Game {
   readonly notice: Notice | null;
   /** One for each change that can be undone, the latest last. */
   readonly steps: readonly Step[];
+  /** The time played, in milliseconds. */
+  readonly elapsedMs: number;
+  readonly paused: boolean;
 }
 
 /** The cell that a change was made in, and what that change replaced. */
@@ -42,13 +45,18 @@ export interface CellView {
   readonly same: boolean;
 }
 
-/** All that the screen may draw of the board. */
-export interface BoardView {
+/** All that the screen may draw of the board. A paused game has no cells, so none of it can show. */
+export type BoardView = OpenView | { readonly kind: 'paused' };
+
+export interface OpenView {
   readonly kind: 'board';
   /** Solved: the player can still look around, but not change anything. */
   readonly locked: boolean;
   readonly cells: readonly CellView[];
 }
+
+/** A longer time between two ticks is not counted: the device was probably asleep. */
+const MAX_TICK_MS = 5000;
 
 const NOTICES: Readonly<Record<Notice, string>> = {
   given: 'This number is part of the puzzle.',
@@ -77,6 +85,8 @@ export function createGame(level: Level, givens: Grid): Game {
     lastEntered: null,
     notice: null,
     steps: [],
+    elapsedMs: 0,
+    paused: false,
   };
 }
 
@@ -87,6 +97,7 @@ export function selectCell(game: Game, cell: number | null): Game {
 
 /** Puts a digit from 1 to 9 in the selected cell. With Notes on, adds or removes it as a note instead. */
 export function enterDigit(game: Game, digit: number): Game {
+  if (isLocked(game)) return game;
   const { selected, entries, notes, notesOn } = game;
   if (selected === null) return { ...game, notice: null };
   if (!notesOn) return changeCell(game, selected, digit, 0);
@@ -95,12 +106,12 @@ export function enterDigit(game: Game, digit: number): Game {
 
 /** Clears the digit or all notes of the selected cell. */
 export function eraseCell(game: Game): Game {
+  if (isLocked(game)) return game;
   return game.selected === null ? { ...game, notice: null } : changeCell(game, game.selected, 0, 0);
 }
 
-/** Every change to a cell goes through here, except undo. A solved game is locked, so it comes back unchanged. */
+/** Every change to a cell goes through here, except undo. */
 function changeCell(game: Game, cell: number, digit: number, notes: number): Game {
-  if (isSolved(game)) return game;
   if (game.givens[cell] !== 0) return { ...game, notice: 'given' };
   if (digit !== 0 && notes !== 0) return { ...game, notice: 'filled' };
   if (digit === game.entries[cell] && notes === game.notes[cell]) return { ...game, notice: null };
@@ -120,18 +131,31 @@ function replaceAt(grid: Grid, cell: number, value: number): Grid {
 }
 
 export function toggleNotes(game: Game): Game {
-  if (isSolved(game)) return game;
+  if (isLocked(game)) return game;
   const notesOn = !game.notesOn;
   return { ...game, notesOn, notice: notesOn ? 'notesOn' : 'notesOff' };
 }
 
 /** Takes back the latest change and selects its cell. */
 export function undo(game: Game): Game {
-  if (isSolved(game)) return game;
+  if (isLocked(game)) return game;
   const last = game.steps.at(-1);
   if (!last) return { ...game, notice: null };
   const { cell, ...before } = last;
   return { ...game, ...before, selected: cell, notice: 'undone', steps: game.steps.slice(0, -1) };
+}
+
+/** Adds the time since the last tick, unless the clock stands still. */
+export function tick(game: Game, ms: number): Game {
+  return isLocked(game) || ms > MAX_TICK_MS ? game : { ...game, elapsedMs: game.elapsedMs + ms };
+}
+
+export function pause(game: Game): Game {
+  return isLocked(game) ? game : { ...game, paused: true, notice: null };
+}
+
+export function resume(game: Game): Game {
+  return { ...game, paused: false };
 }
 
 /** Givens and entries together. */
@@ -156,12 +180,18 @@ export function isSolved(game: Game): boolean {
   return isFull(digits) && !anyConflict(digits);
 }
 
+/** A paused or solved game cannot be changed, and its clock stands still. */
+function isLocked(game: Game): boolean {
+  return game.paused || isSolved(game);
+}
+
 /** Whether starting another game would lose something the player entered. */
 export function isInProgress(game: Game): boolean {
   return [...game.entries, ...game.notes].some((value) => value !== 0) && !isSolved(game);
 }
 
 export function boardView(game: Game): BoardView {
+  if (game.paused) return { kind: 'paused' };
   const { givens, notes, selected } = game;
   const digits = digitsOf(game);
   const locked = isSolved(game);
@@ -188,6 +218,7 @@ function repeatText(digits: Grid, cell: number): string {
 
 /** The message for the status line, or '' for none. The most important one wins. */
 export function statusText(game: Game): string {
+  if (game.paused) return ''; // Some messages have a digit in them.
   const { selected, lastEntered, notice } = game;
   const digits = digitsOf(game);
   if (notice !== null) return NOTICES[notice];
@@ -195,4 +226,15 @@ export function statusText(game: Game): string {
   const repeat = lastEntered === null ? '' : repeatText(digits, lastEntered);
   if (repeat !== '') return repeat;
   return selected === null && !isFull(digits) ? 'Select a cell to start.' : '';
+}
+
+/** The time as minutes and seconds, and from one hour also hours: "0:00", "59:59", "1:00:00". */
+export function timeText(elapsedMs: number): string {
+  const seconds = Math.floor(elapsedMs / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const twoDigits = (value: number): string => String(value % 60).padStart(2, '0');
+  return hours === 0
+    ? `${minutes}:${twoDigits(seconds)}`
+    : `${hours}:${twoDigits(minutes)}:${twoDigits(seconds)}`;
 }

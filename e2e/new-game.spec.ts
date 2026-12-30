@@ -73,7 +73,7 @@ for (const way of ['Escape', 'Cancel'] as const) {
     await expect(dialog(page)).toBeHidden();
     await expect(headerButton(page)).toBeFocused();
     expect(await board(page)).toBe(before);
-    await expect(page.locator('#meta')).toHaveText('Easy');
+    await expect(page.locator('#level')).toHaveText('Easy');
 
     // The other choice is forgotten.
     await page.keyboard.press('Enter');
@@ -108,7 +108,7 @@ test('is modal, and works with the keyboard alone (AC12, AC21)', async ({ page }
   await page.keyboard.press('Enter');
 
   await expect(dialog(page)).toBeHidden();
-  await expect(page.locator('#meta')).toHaveText('Medium');
+  await expect(page.locator('#level')).toHaveText('Medium');
   const after = await digits(page);
   expect(after).not.toEqual(before);
   const first = cells(page).nth(after.indexOf(0));
@@ -255,7 +255,7 @@ test('shows each of 20 new games per level within 1 s with 4x CPU slowdown (AC4)
           return performance.now() - begin;
         }),
       );
-      await expect(page.locator('#meta')).toHaveText(level, { ignoreCase: true });
+      await expect(page.locator('#level')).toHaveText(level, { ignoreCase: true });
       const puzzle = await digits(page);
       expect(puzzle).not.toEqual(previous);
       previous = puzzle;
@@ -279,3 +279,25 @@ test('Enter held on New game opens the dialog and starts nothing, until it is pr
   await expect(dialog(page)).toBeHidden();
   expect(await digits(page)).not.toEqual(before);
 });
+
+for (const name of ['Cancel', 'Start game']) {
+  test(`a double-click on ${name} enters nothing with the pad key behind it (AC12)`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    await cells(page).nth((await digits(page)).indexOf(0)).click();
+    await page.keyboard.press('4'); // A game in progress: the warning makes the dialog higher.
+    const before = await digits(page);
+    await headerButton(page).click();
+    const { x, y, width, height } = (await dialog(page).getByRole('button', { name }).boundingBox())!;
+    const [left, top] = [x + width / 2, y + height / 2];
+    await page.mouse.dblclick(left, top);
+    await expect(dialog(page)).toBeHidden();
+    // The button does cover a pad key, otherwise this test proves nothing.
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#pad button') !== null, [left, top])).toBe(true);
+    if (name === 'Cancel') expect(await digits(page)).toEqual(before);
+    else await expect(page.locator('#undo')).toHaveAttribute('aria-disabled', 'true');
+    // The next click on that key counts.
+    await page.mouse.click(left, top);
+    await expect(page.locator('#undo')).toHaveAttribute('aria-disabled', 'false');
+  });
+}

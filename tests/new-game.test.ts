@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import html from '../index.html?raw';
-import { boardView, createGame, enterDigit, eraseCell, isInProgress, isSolved, selectCell, statusText } from '../src/core/game';
-import type { Game } from '../src/core/game';
+import { boardView as viewOf, createGame, enterDigit, eraseCell, isInProgress, isSolved, selectCell, statusText } from '../src/core/game';
+import type { Game, OpenView } from '../src/core/game';
 
 const parse = (text: string): number[] => [...text].map(Number);
 
@@ -16,6 +16,13 @@ const EARLY = GIVENS.map((digit, cell) => (cell < 2 ? 0 : digit));
 
 const { generatePuzzle } = vi.hoisted(() => ({ generatePuzzle: vi.fn<(level: string) => number[]>() }));
 vi.mock('../src/core/generate', async (original) => ({ ...(await original<object>()), generatePuzzle }));
+
+/** The view of a game that is not paused. */
+function boardView(game: Game): OpenView {
+  const view = viewOf(game);
+  if (view.kind !== 'board') throw new Error('The board is not shown');
+  return view;
+}
 
 const find = <T extends HTMLElement = HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 const cells = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role="gridcell"]')];
@@ -214,7 +221,7 @@ describe('the new game dialog (AC12)', () => {
 
   it('changes nothing on Cancel and returns the focus to the button that opened it', () => {
     enter(2, 5);
-    const state = (): unknown[] => [find('#board').outerHTML, find('#status').textContent, find('#meta').textContent];
+    const state = (): unknown[] => [find('#board').outerHTML, find('#status').textContent, find('#level').textContent];
     const before = state();
     headerButton().click();
     dialog().querySelector<HTMLInputElement>('[value="hard"]')!.click();
@@ -240,7 +247,7 @@ describe('the new game dialog (AC12)', () => {
     expect(dialog().open).toBe(false);
     expect(generatePuzzle.mock.calls).toEqual([['easy'], ['medium'], ['medium'], ['medium']]);
     expect(digits()).toEqual(EARLY);
-    expect(find('#meta').textContent).toBe('Medium');
+    expect(find('#level').textContent).toBe('Medium');
     expect(cellsWith('[aria-selected="true"]')).toEqual([0]);
     expect(document.activeElement).toBe(cells()[0]);
     expect(cellsWith('[aria-invalid]')).toEqual([]);

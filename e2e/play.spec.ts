@@ -46,7 +46,7 @@ test('plays a full game with the mouse and pad, with no request or error (AC5, A
   page.on('request', (request) => problems.push(request.url()));
   const status = page.getByRole('status');
   await expect(page.locator('#meta')).toBeVisible();
-  await expect(page.locator('#meta')).toHaveText('Easy');
+  await expect(page.locator('#level')).toHaveText('Easy');
   await expect(status).toHaveText('Select a cell to start.');
   await expect(page.locator('[aria-selected]')).toHaveCount(0);
   const height = (await status.boundingBox())?.height;
