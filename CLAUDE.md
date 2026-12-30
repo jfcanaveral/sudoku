@@ -18,7 +18,11 @@ Vanilla TypeScript (no UI framework), Vite for the dev server and build, Vitest 
 - `src/core/`: puzzle generation and game rules as pure functions. No page access and no imports from outside the folder.
 - `src/main.ts`: starts the page, keeps the game state and connects the core to the screen.
 - `src/board.ts`: draws the board and handles focus and keys on it. It updates the cells in place, because replacing the focused cell would lose the focus.
-- `tests/`: Vitest, in Node by default; a test that needs a page starts with `// @vitest-environment jsdom`. `e2e/`: Playwright. For the same puzzle in every run, the browser tests replace `Math.random` before the page loads; the app itself has no test hook. `e2e/screens.spec.ts` saves review images in `test-results/`.
+- `src/new-game.ts`: the dialog that asks for a level before a new game.
+- `src/storage.ts`: saves the game in `localStorage` and checks everything it reads back. Anything wrong gives a new Easy game, with no error.
+- `src/theme.ts`: the light and dark toggle, and saving the choice. `public/theme-init.js` sets the saved theme before the first paint; both use the same key and values.
+- `src/style.css`: all styles, with the colour tokens for both themes at the top.
+- `tests/`: Vitest, in Node by default; a test that needs a page starts with `// @vitest-environment jsdom`. `e2e/`: Playwright. For the same puzzle in every run, the browser tests replace `Math.random` before the page loads (`e2e/support.ts`); the app itself has no test hook. `e2e/screens.spec.ts` saves review images in `test-results/`. `tests/support/solver.ts` is a separate solver that checks the generated puzzles.
 
 ## Conventions
 - Write to the page with `textContent` and attributes only, never HTML strings. `tests/project.test.ts` rejects the unsafe APIs.

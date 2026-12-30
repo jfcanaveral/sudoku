@@ -69,6 +69,7 @@ beforeEach(async () => {
   document.body.replaceChildren(new DOMParser().parseFromString(html, 'text/html').querySelector('main')!);
   vi.resetModules();
   generatePuzzle.mockReset().mockReturnValue(GIVENS);
+  localStorage.clear();
   await import('../src/main');
 });
 
@@ -218,6 +219,7 @@ describe('does not pause (AC37)', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     document.body.replaceChildren(new DOMParser().parseFromString(html, 'text/html').querySelector('main')!);
     vi.resetModules();
+    localStorage.clear();
     await import('../src/main');
     vi.advanceTimersByTime(1000);
     expect(running()).toBe(true);

@@ -20,7 +20,7 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-// Every pair in ux.md UX-40: foreground, background, minimum.
+// Every pair of colours that meet on the page: foreground, background, minimum contrast.
 const PAIRS: readonly [string, string, number][] = [
   ['text', 'bg', 4.5],
   ['text', 'surface', 4.5],
@@ -44,7 +44,7 @@ const PAIRS: readonly [string, string, number][] = [
   ['line', 'error-bg', 3],
 ];
 
-// The table in ux.md UX-39: light, dark.
+// The approved palette: light, dark.
 const PALETTE = {
   bg: ['#F6F7FB', '#0F1117'],
   surface: ['#FFFFFF', '#191C26'],

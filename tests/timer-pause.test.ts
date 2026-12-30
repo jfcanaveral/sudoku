@@ -150,6 +150,7 @@ describe('screen', () => {
     document.body.replaceChildren(page.querySelector('main')!);
     vi.resetModules();
     generatePuzzle.mockReset().mockReturnValue(givens);
+    localStorage.clear();
     await import('../src/main');
   }
 

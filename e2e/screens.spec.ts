@@ -2,7 +2,7 @@ import { test, type Page, type TestInfo } from '@playwright/test';
 import { findSolutions } from '../src/core/grid';
 import { fixPuzzle } from './support';
 
-// Takes the review images that ux.md lists, for the states that exist so far. They go to the ignored output folder.
+// Takes an image of every state for a person to review. They go to the ignored output folder.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const THEMES = ['light', 'dark'] as const;

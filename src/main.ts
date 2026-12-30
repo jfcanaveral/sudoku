@@ -20,6 +20,7 @@ import type { Game } from './core/game';
 import { generatePuzzle } from './core/generate';
 import type { Level } from './core/generate';
 import { connectNewGame } from './new-game';
+import { loadGame, saveGame } from './storage';
 import { connectThemeToggle } from './theme';
 
 const LEVEL_NAMES: Readonly<Record<Level, string>> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -34,8 +35,12 @@ function newGame(level: Level): Game {
   return createGame(level, generatePuzzle(level));
 }
 
-let game = newGame('easy');
-if (document.hidden) game = pause(game); // Opened in a background tab: the time would run without the player.
+const savedGame = loadGame();
+let game = savedGame ?? newGame('easy');
+// A saved game always waits for Resume, so that reloading is not a way to study the board with the clock stopped. Any
+// game does in a background tab, where the time would run without the player. A solved game stays open.
+if (savedGame || document.hidden) game = pause(game);
+if (!savedGame) saveGame(game);
 let lastTick = performance.now();
 
 const levelName = byId('level');
@@ -114,6 +119,7 @@ function update(change: (game: Game) => Game): void {
   const next = change(game);
   const justSolved = isSolved(next) && !isSolved(game);
   game = justSolved ? selectCell(next, null) : next;
+  saveGame(game);
   render();
   if (justSolved) solvedTitle.focus(); // Only once: later the player may move around the board.
 }
@@ -195,6 +201,8 @@ window.addEventListener('blur', pauseOnLeave);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseOnLeave();
 });
+// Closing or reloading the page: pausing saves the time up to now.
+window.addEventListener('pagehide', pauseOnLeave);
 
 // Several times a second, so that each second shows on time. Only the time is written, not the whole board.
 setInterval(() => {

@@ -74,6 +74,7 @@ beforeEach(async () => {
   document.body.replaceChildren(page.querySelector('main')!);
   vi.resetModules();
   generatePuzzle.mockReset().mockReturnValue(GIVENS);
+  localStorage.clear();
   await import('../src/main');
 });
 
